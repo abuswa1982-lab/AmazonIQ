@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AmazonIQ — Modonix</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --navy:#1a2744;--navy2:#243258;--gold:#c9a84c;--gold2:#e8c96a;
+  --amz:#ff9900;--amz2:#e68a00;--amz-bg:#fff8f0;--amz-b:#ffd699;
+  --bg:#f5f4f0;--surface:#fff;--s2:#f0efe9;--s3:#e8e6de;
+  --border:#dddbd3;--border2:#c8c6bc;
+  --text:#1a1916;--muted:#6b6960;--faint:#9e9c93;
+  --ok:#2d6a4f;--ok-bg:#e8f5ee;--ok-b:#a8d5b8;
+  --err:#8b2020;--err-bg:#fdf0f0;--err-b:#f0c0c0;
+  --info:#1a3a7a;--info-bg:#eef4ff;--info-b:#b8d0f8;
+  --r:8px;--rl:12px;
+}
+body{font-family:Georgia,serif;background:var(--bg);color:var(--text);min-height:100vh;}
+header{background:var(--navy);height:56px;padding:0 2rem;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--amz);}
+.logo{font-size:16px;color:#fff;letter-spacing:0.14em;text-transform:uppercase;}
+.logo span{color:var(--amz);}
+.logo small{font-size:10px;color:rgba(255,255,255,0.4);letter-spacing:0.08em;margin-left:8px;font-family:monospace;}
+.hdr-right{display:flex;align-items:center;gap:10px;}
+.api-lbl{font-size:11px;color:rgba(255,255,255,0.45);font-family:monospace;}
+.api-inp{width:200px;padding:5px 10px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:4px;font-size:12px;font-family:monospace;color:#fff;}
+.api-inp:focus{outline:none;border-color:var(--amz);}
+.api-save{padding:5px 12px;background:var(--amz);color:#fff;border:none;border-radius:4px;font-size:11px;font-weight:bold;cursor:pointer;text-transform:uppercase;}
+.api-save:hover{background:var(--amz2);}
+.clear-btn{padding:5px 12px;background:transparent;color:rgba(255,255,255,0.5);border:1px solid rgba(255,255,255,0.2);border-radius:4px;font-size:11px;cursor:pointer;font-family:monospace;}
+.clear-btn:hover{background:rgba(255,255,255,0.08);color:#fff;}
+main{max-width:980px;margin:0 auto;padding:1.5rem;}
+h1{font-size:22px;font-weight:normal;color:var(--navy);margin-bottom:4px;}
+.sub{font-size:13px;color:var(--muted);margin-bottom:1.5rem;font-family:monospace;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:1.5rem;margin-bottom:1rem;}
+.card-label{font-size:11px;font-weight:bold;letter-spacing:0.1em;text-transform:uppercase;color:var(--faint);margin-bottom:1.25rem;font-family:monospace;}
+.file-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.upload-zone{flex:1;min-width:200px;border:1.5px dashed var(--border2);border-radius:var(--r);padding:1rem 1.25rem;cursor:pointer;background:var(--s2);transition:all 0.15s;display:flex;align-items:center;gap:10px;}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--amz);background:var(--amz-bg);}
+.upload-zone.loaded{border-style:solid;border-color:var(--ok);background:var(--ok-bg);}
+.uz-icon{font-size:20px;color:var(--faint);}
+.upload-zone.loaded .uz-icon{color:var(--ok);}
+.uz-text{font-size:13px;color:var(--muted);}
+.uz-sub{font-size:11px;color:var(--faint);font-family:monospace;margin-top:2px;}
+.uz-fname{font-size:12px;color:var(--ok);font-family:monospace;font-weight:bold;margin-top:2px;}
+.tpl-col{display:flex;flex-direction:column;gap:6px;}
+.tpl-lbl{font-size:11px;color:var(--faint);font-family:monospace;}
+.tpl-row{display:flex;gap:6px;}
+.tpl-btn{padding:5px 12px;border:1px solid var(--navy);border-radius:var(--r);font-size:11px;font-family:monospace;color:var(--navy);background:transparent;cursor:pointer;transition:all 0.15s;}
+.tpl-btn:hover{background:var(--navy);color:#fff;}
+.file-status{font-size:12px;font-family:monospace;color:var(--muted);margin-top:8px;}
+.field{margin-bottom:14px;}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-family:monospace;letter-spacing:0.04em;}
+.field input,.field select{width:100%;padding:9px 13px;border:1px solid var(--border);border-radius:var(--r);font-size:14px;font-family:Georgia,serif;background:var(--s2);color:var(--text);transition:border-color 0.15s;}
+.field input:focus,.field select:focus{outline:none;border-color:var(--amz);background:#fff;}
+.field select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%239e9c93' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px;background-color:var(--s2);}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+.field-hint{font-size:11px;color:var(--faint);margin-top:4px;font-family:monospace;}
+.msg{display:none;font-size:13px;padding:10px 14px;border-radius:var(--r);margin-bottom:12px;font-family:monospace;line-height:1.5;}
+.msg.error{display:block;background:var(--err-bg);color:var(--err);border:1px solid var(--err-b);}
+.msg.info{display:block;background:var(--info-bg);color:var(--info);border:1px solid var(--info-b);}
+.msg.success{display:block;background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-b);}
+.btn{width:100%;padding:12px;border:none;border-radius:var(--r);font-size:15px;font-family:Georgia,serif;cursor:pointer;transition:all 0.15s;display:flex;align-items:center;justify-content:center;gap:8px;}
+.btn-amz{background:var(--amz);color:#fff;}
+.btn-amz:hover{background:var(--amz2);}
+.btn-amz:disabled{opacity:0.4;cursor:not-allowed;}
+.btn-stop{background:#8b2020;color:#fff;margin-top:8px;display:none;}
+.btn-stop:hover{background:#a02525;}
+.btn-navy{background:var(--navy);color:#fff;margin-top:8px;}
+.btn-navy:hover{background:var(--navy2);}
+.spinner{width:13px;height:13px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite;flex-shrink:0;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.prog-wrap{display:none;margin:10px 0 4px;}
+.prog-wrap.on{display:block;}
+.prog-track{height:4px;background:var(--border);border-radius:2px;overflow:hidden;}
+.prog-fill{height:100%;background:var(--amz);border-radius:2px;width:0%;transition:width 0.3s;}
+.prog-lbl{font-size:11px;color:var(--faint);font-family:monospace;margin-top:4px;}
+.results-section{display:none;margin-top:1.5rem;}
+.results-section.on{display:block;}
+.res-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:8px;}
+.res-title{font-size:11px;font-weight:bold;letter-spacing:0.1em;text-transform:uppercase;color:var(--faint);font-family:monospace;}
+.res-meta{font-size:12px;color:var(--muted);font-family:monospace;}
+.exp-row{display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap;}
+.btn-sm{padding:7px 18px;font-size:13px;font-family:monospace;border:1px solid var(--border2);border-radius:var(--r);background:transparent;color:var(--text);cursor:pointer;transition:all 0.15s;}
+.btn-sm:hover{background:var(--navy);color:#fff;border-color:var(--navy);}
+.product-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);margin-bottom:1rem;overflow:hidden;}
+.pc-header{background:var(--navy);color:#fff;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.pc-pn{font-family:monospace;font-size:13px;font-weight:bold;}
+.pc-asin{font-family:monospace;font-size:11px;color:rgba(255,255,255,0.6);}
+.pc-body{padding:1.25rem;}
+.field-block{margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid var(--border);}
+.field-block:last-child{margin-bottom:0;padding-bottom:0;border-bottom:none;}
+.fb-label{font-size:11px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:var(--faint);font-family:monospace;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;}
+.fb-chars{font-size:11px;font-family:monospace;}
+.chars-ok{color:var(--ok);}
+.chars-warn{color:#c17a00;}
+.chars-over{color:var(--err);}
+.fb-content{font-size:14px;color:var(--text);line-height:1.6;font-family:Georgia,serif;background:var(--s2);border:1px solid var(--border);border-radius:var(--r);padding:10px 13px;}
+.fb-content.mono{font-family:monospace;font-size:12px;color:var(--navy);}
+.bullets-list{list-style:none;padding:0;}
+.bullets-list li{padding:8px 13px;background:var(--s2);border:1px solid var(--border);border-radius:var(--r);margin-bottom:6px;font-size:14px;line-height:1.5;display:flex;align-items:flex-start;gap:8px;}
+.bullets-list li:last-child{margin-bottom:0;}
+.bullet-num{font-family:monospace;font-size:11px;color:var(--amz);font-weight:bold;flex-shrink:0;margin-top:2px;}
+.bullet-chars{font-family:monospace;font-size:10px;color:var(--faint);flex-shrink:0;margin-top:2px;}
+.cpbtn{font-size:11px;padding:3px 9px;border:1px solid var(--border2);border-radius:var(--r);background:transparent;color:var(--muted);cursor:pointer;font-family:monospace;white-space:nowrap;flex-shrink:0;}
+.cpbtn:hover{background:var(--s2);color:var(--text);}
+.kw-wrap{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);padding:10px 13px;font-family:monospace;font-size:12px;color:var(--navy);line-height:1.8;word-break:break-word;}
+.amz-badge{display:inline-block;background:var(--amz);color:#fff;font-size:10px;font-family:monospace;font-weight:bold;padding:2px 8px;border-radius:20px;text-transform:uppercase;letter-spacing:0.06em;}
+@media(max-width:640px){.two-col,.three-col{grid-template-columns:1fr;}.api-inp{width:120px;}header{padding:0 1rem;}main{padding:1rem;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Amazon<span>IQ</span><small>by Modonix</small></div>
+  <div class="hdr-right">
+    <button class="clear-btn" onclick="clearAll()">&#10005; Clear</button>
+    <span class="api-lbl">API KEY</span>
+    <input type="password" class="api-inp" id="api-key" placeholder="sk-ant-...">
+    <button class="api-save" onclick="saveKey()">Save</button>
+  </div>
+</header>
+
+<main>
+  <h1>AmazonIQ</h1>
+  <p class="sub">Upload SKU data &rarr; Generate complete Amazon listings &rarr; Export</p>
+
+  <!-- File Upload -->
+  <div class="card">
+    <div class="card-label">Input</div>
+    <div class="file-row">
+      <div class="upload-zone" id="uz" onclick="document.getElementById('fi').click()" ondragover="udrag(event,true)" ondragleave="udrag(event,false)" ondrop="udrop(event)">
+        <div class="uz-icon">&#8679;</div>
+        <div>
+          <div class="uz-text" id="uz-text">Drop Excel or CSV here, or click to browse</div>
+          <div class="uz-sub">.xlsx / .xls / .csv</div>
+          <div class="uz-fname" id="uz-fname"></div>
+        </div>
+      </div>
+      <input type="file" id="fi" accept=".xlsx,.xls,.csv" style="display:none" onchange="fpick(event)">
+      <div class="tpl-col">
+        <div class="tpl-lbl">Download template</div>
+        <div class="tpl-row">
+          <button class="tpl-btn" onclick="dlXLSX()">&#8595; Excel</button>
+          <button class="tpl-btn" onclick="dlCSV()">&#8595; CSV</button>
+        </div>
+      </div>
+    </div>
+    <div class="file-status" id="file-status"></div>
+  </div>
+
+  <!-- Settings -->
+  <div class="card">
+    <div class="card-label">Settings</div>
+    <div class="two-col">
+      <div class="field">
+        <label>Brand override <span style="color:var(--faint);font-size:10px;">(optional — overrides file data)</span></label>
+        <input type="text" id="brand" placeholder="e.g. Wright Tool">
+      </div>
+      <div class="field">
+        <label>Seller type</label>
+        <select id="seller-type">
+          <option value="standard">Standard Seller</option>
+          <option value="brand">Brand Registry</option>
+        </select>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="field">
+        <label>Product category <span style="color:var(--faint);font-size:10px;">(affects title limit)</span></label>
+        <select id="category">
+          <option value="general">General (200 chars)</option>
+          <option value="apparel">Apparel / Jewelry (150 chars)</option>
+          <option value="electronics">Electronics (150 chars)</option>
+          <option value="pet">Pet Supplies (80 chars)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Target audience</label>
+        <select id="audience">
+          <option value="industrial">Industrial / B2B</option>
+          <option value="professional">Professional / Trade</option>
+          <option value="consumer">Consumer</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="msg" id="main-msg"></div>
+    <div class="prog-wrap" id="prog"><div class="prog-track"><div class="prog-fill" id="pfill"></div></div><div class="prog-lbl" id="plbl"></div></div>
+    <button class="btn btn-amz" id="gen-btn" onclick="generate()"><span id="btn-lbl">Generate Amazon Listings</span></button>
+    <button class="btn btn-stop" id="stop-btn" onclick="doStop()">&#9632; Stop Generation</button>
+  </div>
+
+  <!-- Results -->
+  <div class="results-section" id="results-section">
+    <div class="res-hdr">
+      <div class="res-title">Generated Listings <span class="amz-badge">Amazon</span></div>
+      <div class="res-meta" id="res-meta"></div>
+    </div>
+    <div class="exp-row">
+      <button class="btn-sm" onclick="expXLSX()">&#8595; Export Excel</button>
+      <button class="btn-sm" onclick="expCSV()">&#8595; Export CSV</button>
+    </div>
+    <div id="results-list"></div>
+  </div>
+</main>
+
+<script>
+var fileData = null;
+var allResults = [];
+var stopFlag = false;
+
+var CAT_LIMITS = { general:195, apparel:145, electronics:145, pet:80 };
+
+function saveKey(){var v=document.getElementById('api-key').value.trim();if(v){localStorage.setItem('aiq_key',v);alert('API key saved.');}}
+function getKey(){return localStorage.getItem('aiq_key')||document.getElementById('api-key').value.trim();}
+window.addEventListener('load',function(){var k=localStorage.getItem('aiq_key');if(k)document.getElementById('api-key').value=k;loadSavedResults();});
+
+function clearAll(){
+  if(!confirm('Clear all data and results?'))return;
+  fileData=null;allResults=[];
+  localStorage.removeItem('aiq_results');
+  document.getElementById('uz').classList.remove('loaded');
+  document.getElementById('uz-fname').textContent='';
+  document.getElementById('uz-text').textContent='Drop Excel or CSV here, or click to browse';
+  document.getElementById('file-status').textContent='';
+  document.getElementById('results-section').classList.remove('on');
+  document.getElementById('results-list').innerHTML='';
+  setMsg('','');
+}
+
+function saveProgress(){
+  try{localStorage.setItem('aiq_results',JSON.stringify(allResults));}catch(e){}
+}
+
+function loadSavedResults(){
+  try{
+    var saved=localStorage.getItem('aiq_results');
+    if(!saved)return;
+    var data=JSON.parse(saved);
+    if(!data||!data.length)return;
+    if(!confirm('Found '+data.length+' saved listing(s) from a previous session. Restore them?')){
+      localStorage.removeItem('aiq_results');return;
+    }
+    allResults=data;
+    document.getElementById('results-list').innerHTML='';
+    allResults.forEach(function(r,i){renderCard(r,i);});
+    document.getElementById('results-section').classList.add('on');
+    document.getElementById('res-meta').textContent=allResults.length+' listing(s) restored';
+    setMsg(allResults.length+' listing(s) restored from last session.','info');
+  }catch(e){}
+}
+
+function udrag(e,on){e.preventDefault();document.getElementById('uz').classList.toggle('drag',on);}
+function udrop(e){e.preventDefault();document.getElementById('uz').classList.remove('drag');var f=e.dataTransfer.files[0];if(f)loadFile(f);}
+function fpick(e){var f=e.target.files[0];if(f)loadFile(f);}
+
+function loadFile(f){
+  var reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      var wb=XLSX.read(e.target.result,{type:'array'});
+      var ws=wb.Sheets[wb.SheetNames[0]];
+      var data=XLSX.utils.sheet_to_json(ws,{defval:''});
+      if(!data.length){document.getElementById('file-status').textContent='File appears empty.';return;}
+      fileData=data;
+      document.getElementById('uz').classList.add('loaded');
+      document.getElementById('uz-fname').textContent=f.name+' — '+data.length+' row(s)';
+      document.getElementById('uz-text').textContent='File loaded';
+      document.getElementById('file-status').textContent='Columns detected: '+Object.keys(data[0]).join(', ');
+    }catch(err){document.getElementById('file-status').textContent='Error: '+err.message;}
+  };
+  reader.readAsArrayBuffer(f);
+}
+
+function setMsg(msg,type){var el=document.getElementById('main-msg');el.className='msg'+(type?' '+type:'');el.textContent=msg;}
+function setProg(pct,lbl){document.getElementById('pfill').style.width=pct+'%';document.getElementById('plbl').textContent=lbl;document.getElementById('prog').classList.toggle('on',pct>0&&pct<100);}
+
+function getPN(row){return row['Part Number']||row['part number']||row['PartNumber']||row['part_number']||row['SKU']||row['sku']||row['Model']||'';}
+function getBrand(row,ov){return ov||row['Brand']||row['brand']||row['Manufacturer']||row['manufacturer']||row['MFR']||'';}
+function getASIN(row){return row['ASIN']||row['asin']||'';}
+
+function doStop(){stopFlag=true;var b=document.getElementById('stop-btn');b.textContent='Stopping...';b.disabled=true;}
+
+function enforceLimit(str,max){
+  if(!str||str.length<=max)return str;
+  var cut=str.substring(0,max);
+  var ls=cut.lastIndexOf(' ');
+  if(ls>max*0.6)cut=cut.substring(0,ls);
+  return cut.replace(/[\s,;:\-]+$/,'');
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+async function apiCall(prompt,maxTok){
+  var key=getKey();
+  if(!key)throw new Error('No API key set.');
+  var res=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'x-api-key':key,
+      'anthropic-version':'2023-06-01',
+      'anthropic-dangerous-direct-browser-access':'true'
+    },
+    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:maxTok||2000,messages:[{role:'user',content:prompt}]})
+  });
+  if(!res.ok){var e=await res.json();throw new Error(e.error&&e.error.message?e.error.message:'API error '+res.status);}
+  var d=await res.json();
+  return d.content.map(function(i){return i.text||'';}).join('').trim();
+}
+
+async function generate(){
+  if(!fileData||!fileData.length){setMsg('Please upload a file first.','error');return;}
+  var key=getKey();
+  if(!key){setMsg('Please enter and save your API key.','error');return;}
+
+  var brand=document.getElementById('brand').value.trim();
+  var sellerType=document.getElementById('seller-type').value;
+  var category=document.getElementById('category').value;
+  var audience=document.getElementById('audience').value;
+  var titleMax=CAT_LIMITS[category]||200;
+  var bulletMax=195;
+
+  var btn=document.getElementById('gen-btn');
+  btn.disabled=true;
+  stopFlag=false;
+  var stopBtn=document.getElementById('stop-btn');
+  stopBtn.style.display='flex';stopBtn.disabled=false;stopBtn.innerHTML='&#9632; Stop Generation';
+  allResults=[];
+  localStorage.removeItem('aiq_results');
+  document.getElementById('results-section').classList.remove('on');
+  document.getElementById('results-list').innerHTML='';
+  setMsg('','');
+
+  var rows=fileData;
+
+  try{
+    for(var i=0;i<rows.length;i++){
+      if(stopFlag){setMsg('Stopped after '+allResults.length+' listing(s).','info');break;}
+      setProg(Math.round((i/rows.length)*95),'Row '+(i+1)+' of '+rows.length+'...');
+      document.getElementById('btn-lbl').innerHTML='<span class="spinner"></span>'+(i+1)+' / '+rows.length;
+
+      var row=rows[i];
+      var pn=getPN(row);
+      var b=getBrand(row,brand);
+      var asin=getASIN(row);
+      var ai1=row['Additional Info 1']||row['additional info 1']||row['Additional Info']||'';
+      var ai2=row['Additional Info 2']||row['additional info 2']||'';
+      var ai3=row['Additional Info 3']||row['additional info 3']||'';
+      var audienceLabel=audience==='industrial'?'industrial professionals and B2B buyers':audience==='professional'?'professional tradespeople':' general consumers';
+
+      var prompt='You are an Amazon listing specialist for '+audienceLabel+'.\n\nGenerate a complete Amazon listing using ONLY the product data provided below. Do not invent, assume, or add any information not present in the data.\n\nPRODUCT DATA:\n'+JSON.stringify(row,null,2)+'\n\nSTRICT RULES FOR TITLE, BULLETS, AND DESCRIPTION:\n- Use ONLY information present in the product data above\n- Do not add features, specs, or claims not in the data\n- Do not invent use cases or compatibility not stated in the data\n\nREQUIREMENTS:\n\n1. TITLE (target 185-'+titleMax+' characters, HARD CAP '+titleMax+')\n- MUST start with: '+b+' '+pn+'\n- Then: product type, key specs, defining features — from data only\n- CRITICAL: First 80 characters must contain the highest-value keywords\n- No special chars: ! $ ? _ { } ^ ¬ ¦\n- No word repeated more than twice\n- Capitalize first letter of each major word\n- Use numerals not words for numbers (e.g. 5 not five)\n- No promotional language (Best Seller, #1, Free Shipping, etc)\n- Must be between 185 and '+titleMax+' characters\n\n2. BULLET POINTS (exactly 5, target 175-195 chars each, HARD CAP 195)\n- Each bullet: ALL CAPS attribute name + em dash + value/benefit\n- Example: MATERIAL — Forged chrome vanadium steel for maximum torque resistance\n- Use only attributes and specs present in the product data\n- No repetition between bullets — each covers a different attribute\n- No promotional language\n- Each bullet must be between 100 and 195 characters\n\n3. DESCRIPTION (target 1850-1900 characters, HARD CAP 1900)\n- Use only information from the product data\n- Expand on the bullet points with more detail — do not repeat word for word\n- Professional tone for '+audienceLabel+'\n- No HTML tags\n- Must be between 1500 and 1900 characters\n\n4. BACKEND KEYWORDS (max 249 characters, space-separated) — BE CREATIVE HERE\n- Do NOT repeat any word already used in the title\n- Include: synonyms, alternate part numbers, industry terms, trade names\n- Think broadly: alternate descriptions, related tools, compatible equipment, industry certifications\n- No commas — spaces only\n- This is where you think like a buyer who would search different terms\n\n5. SUBJECT MATTER (5 phrases, each max 50 chars) — BE CREATIVE HERE\n- Phrase-based keyword groups for Amazon backend\n- Think about buyer intent, job application, industry context\n- Different from backend keywords — more descriptive phrases\n\nRespond ONLY with valid JSON, no preamble, no markdown:\n{"title":"...","bullets":["...","...","...","...","..."],"description":"...","backend_keywords":"...","subject_matter":["...","...","...","...","..."]}';
+
+      var raw=await apiCall(prompt,2500);
+      var parsed;
+      try{parsed=JSON.parse(raw.replace(/```json|```/g,'').trim());}
+      catch(pe){parsed={title:'[Parse error]',bullets:['','','','',''],description:'',backend_keywords:'',subject_matter:['','','','','']};}
+
+      parsed.title=enforceLimit(parsed.title,titleMax);
+      if(parsed.bullets&&parsed.bullets.length){
+        parsed.bullets=parsed.bullets.map(function(bl){return enforceLimit(bl,bulletMax);});
+      }
+      if(parsed.description)parsed.description=enforceLimit(parsed.description,1900);
+      parsed.backend_keywords=enforceLimit(parsed.backend_keywords,249);
+
+      var result={asin:asin,partNumber:pn,brand:b,row:row,data:parsed,titleMax:titleMax,bulletMax:bulletMax};
+      allResults.push(result);
+      saveProgress();
+      renderCard(result,allResults.length-1);
+    }
+
+    setProg(100,'');setTimeout(function(){setProg(0,'');},400);
+    document.getElementById('results-section').classList.add('on');
+    document.getElementById('res-meta').textContent=allResults.length+' listing(s) generated';
+    if(!stopFlag)setMsg(allResults.length+' listing(s) complete. Ready to export.','success');
+
+  }catch(e){setMsg('Error: '+e.message,'error');setProg(0,'');}
+
+  btn.disabled=false;
+  document.getElementById('btn-lbl').textContent='Generate Amazon Listings';
+  stopBtn.style.display='none';
+}
+
+function renderCard(result,idx){
+  var d=result.data;
+  var tLen=d.title?d.title.length:0;
+  var tMax=result.titleMax;
+  var tCls=tLen>tMax?'chars-over':tLen>=tMax*0.85?'chars-ok':'chars-warn';
+  var bMax=result.bulletMax;
+
+  var bulletsHTML='<ul class="bullets-list">';
+  if(d.bullets){
+    for(var i=0;i<d.bullets.length;i++){
+      var bl=d.bullets[i]||'';
+      var bLen=bl.length;
+      var bCls=bLen>bMax?'chars-over':bLen>=150?'chars-ok':'chars-warn';
+      bulletsHTML+='<li><span class="bullet-num">B'+(i+1)+'</span><span style="flex:1">'+esc(bl)+'</span><span class="bullet-chars '+bCls+'">'+bLen+'/'+bMax+'</span><button class="cpbtn" data-src="bullet" data-idx="'+idx+'" data-bi="'+i+'" onclick="cp(this)">Copy</button></li>';
+    }
+  }
+  bulletsHTML+='</ul>';
+
+  var smHTML='';
+  if(d.subject_matter){
+    smHTML=d.subject_matter.map(function(s){return '<span style="display:inline-block;background:var(--s3);border-radius:4px;padding:2px 8px;font-family:monospace;font-size:11px;margin:2px;">'+esc(s)+'</span>';}).join(' ');
+  }
+
+  var card='<div class="product-card" id="card-'+idx+'">';
+  card+='<div class="pc-header">';
+  card+='<div><div class="pc-pn">'+esc(result.partNumber||'—')+'</div>';
+  if(result.asin)card+='<div class="pc-asin">ASIN: '+esc(result.asin)+'</div>';
+  card+='</div>';
+  card+='<button class="cpbtn" style="color:#fff;border-color:rgba(255,255,255,0.3);" data-src="all" data-idx="'+idx+'" onclick="cp(this)">Copy All</button>';
+  card+='</div>';
+  card+='<div class="pc-body">';
+
+  // Title
+  card+='<div class="field-block"><div class="fb-label">Title <span class="fb-chars '+tCls+'">'+tLen+'/'+tMax+'</span></div>';
+  card+='<div class="fb-content">'+esc(d.title||'')+'</div>';
+  card+='<div style="margin-top:6px;text-align:right;"><button class="cpbtn" data-src="title" data-idx="'+idx+'" onclick="cp(this)">Copy Title</button></div></div>';
+
+  // Bullets
+  card+='<div class="field-block"><div class="fb-label">Bullet Points (5)</div>'+bulletsHTML+'</div>';
+
+  // Description
+  var descLen=(d.description||'').length;
+  var descCls=descLen>1900?'chars-over':descLen>=1700?'chars-ok':'chars-warn';
+  card+='<div class="field-block"><div class="fb-label">Description <span class="fb-chars '+descCls+'">'+descLen+'/1900</span></div>';
+  card+='<div class="fb-content">'+esc(d.description||'')+'</div>';
+  card+='<div style="margin-top:6px;text-align:right;"><button class="cpbtn" data-src="desc" data-idx="'+idx+'" onclick="cp(this)">Copy Description</button></div></div>';
+
+  // Backend Keywords
+  var bkLen=(d.backend_keywords||'').length;
+  var bkCls=bkLen>249?'chars-over':bkLen>=200?'chars-ok':'chars-warn';
+  card+='<div class="field-block"><div class="fb-label">Backend Keywords <span class="fb-chars '+bkCls+'">'+bkLen+'/249 bytes</span></div>';
+  card+='<div class="kw-wrap">'+esc(d.backend_keywords||'')+'</div>';
+  card+='<div style="margin-top:6px;text-align:right;"><button class="cpbtn" data-src="bk" data-idx="'+idx+'" onclick="cp(this)">Copy Keywords</button></div></div>';
+
+  // Subject Matter
+  card+='<div class="field-block"><div class="fb-label">Subject Matter</div>';
+  card+='<div style="padding:8px 0;">'+smHTML+'</div>';
+  card+='<div style="margin-top:6px;text-align:right;"><button class="cpbtn" data-src="sm" data-idx="'+idx+'" onclick="cp(this)">Copy Subject Matter</button></div></div>';
+
+  card+='</div></div>';
+
+  document.getElementById('results-list').insertAdjacentHTML('beforeend',card);
+  document.getElementById('results-section').classList.add('on');
+}
+
+function cp(btn){
+  var idx=parseInt(btn.getAttribute('data-idx'));
+  var src=btn.getAttribute('data-src');
+  var r=allResults[idx];
+  if(!r)return;
+  var d=r.data;
+  var txt='';
+  if(src==='title')txt=d.title||'';
+  else if(src==='bullet'){var bi=parseInt(btn.getAttribute('data-bi'));txt=d.bullets?d.bullets[bi]||'':'';}
+  else if(src==='desc')txt=d.description||'';
+  else if(src==='bk')txt=d.backend_keywords||'';
+  else if(src==='sm')txt=d.subject_matter?d.subject_matter.join('\n'):'';
+  else if(src==='all'){
+    txt='ASIN: '+(r.asin||'')+'\nPart Number: '+(r.partNumber||'')+'\n\nTITLE:\n'+(d.title||'')+'\n\nBULLET POINTS:\n';
+    if(d.bullets)d.bullets.forEach(function(b,i){txt+=(i+1)+'. '+b+'\n';});
+    txt+='\nDESCRIPTION:\n'+(d.description||'')+'\n\nBACKEND KEYWORDS:\n'+(d.backend_keywords||'')+'\n\nSUBJECT MATTER:\n';
+    if(d.subject_matter)d.subject_matter.forEach(function(s,i){txt+=(i+1)+'. '+s+'\n';});
+  }
+  navigator.clipboard.writeText(txt).catch(function(){});
+  var orig=btn.textContent;btn.textContent='Copied';
+  setTimeout(function(){btn.textContent=orig;},1500);
+}
+
+function getExportRows(){
+  var rows=[['ASIN','Part Number','Brand','Title','Title Chars','Bullet 1','B1 Chars','Bullet 2','B2 Chars','Bullet 3','B3 Chars','Bullet 4','B4 Chars','Bullet 5','B5 Chars','Description','Desc Chars','Backend Keywords','BK Chars','Subject Matter 1','Subject Matter 2','Subject Matter 3','Subject Matter 4','Subject Matter 5']];
+  allResults.forEach(function(r){
+    var d=r.data;
+    var bl=d.bullets||['','','','',''];
+    var sm=d.subject_matter||['','','','',''];
+    rows.push([
+      r.asin||'',r.partNumber||'',r.brand||'',
+      d.title||'',(d.title||'').length,
+      bl[0]||'',(bl[0]||'').length,
+      bl[1]||'',(bl[1]||'').length,
+      bl[2]||'',(bl[2]||'').length,
+      bl[3]||'',(bl[3]||'').length,
+      bl[4]||'',(bl[4]||'').length,
+      d.description||'',(d.description||'').length,
+      d.backend_keywords||'',(d.backend_keywords||'').length,
+      sm[0]||'',sm[1]||'',sm[2]||'',sm[3]||'',sm[4]||''
+    ]);
+  });
+  return rows;
+}
+
+function expXLSX(){
+  if(!allResults.length)return;
+  var wb=XLSX.utils.book_new();
+  var ws=XLSX.utils.aoa_to_sheet(getExportRows());
+  ws['!cols']=[{wch:14},{wch:16},{wch:14},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:80},{wch:8},{wch:60},{wch:8},{wch:30},{wch:30},{wch:30},{wch:30},{wch:30}];
+  XLSX.utils.book_append_sheet(wb,ws,'Amazon Listings');
+  XLSX.writeFile(wb,'AmazonIQ-Export.xlsx');
+}
+
+function expCSV(){
+  if(!allResults.length)return;
+  var csv=getExportRows().map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"';}).join(',');}).join('\n');
+  dl(new Blob([csv],{type:'text/csv'}),'AmazonIQ-Export.csv');
+}
+
+function dl(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(a.href);},1000);}
+
+function dlCSV(){
+  var csv=[
+    '"ASIN","Part Number","Brand","Product Type","Key Specs","Additional Info 1","Additional Info 2","Additional Info 3"',
+    '"B08XYZABC","WR-4420-BLK","Wright Tool","Hand Tool","1/2 Drive, 12-Point, Chrome Vanadium","Heavy-duty forged steel construction","Meets ANSI standards for torque and hardness","For use in automotive and industrial applications"',
+    '"","","","","","","",""','"","","","","","","",""','"","","","","","","",""'
+  ].join('\n');
+  dl(new Blob([csv],{type:'text/csv'}),'AmazonIQ-template.csv');
+}
+
+function dlXLSX(){
+  var wb=XLSX.utils.book_new();
+  var data=[
+    ['ASIN','Part Number','Brand','Product Type','Key Specs','Additional Info 1','Additional Info 2','Additional Info 3'],
+    ['B08XYZABC','WR-4420-BLK','Wright Tool','Hand Tool','1/2 Drive, 12-Point, Chrome Vanadium','Heavy-duty forged steel construction','Meets ANSI standards for torque and hardness','For use in automotive and industrial applications'],
+    ['','','','','','','',''],['','','','','','','',''],['','','','','','','','']
+  ];
+  var ws=XLSX.utils.aoa_to_sheet(data);
+  ws['!cols']=[{wch:14},{wch:16},{wch:14},{wch:20},{wch:36},{wch:32},{wch:32},{wch:32}];
+  XLSX.utils.book_append_sheet(wb,ws,'SKU Import');
+  var inst=[
+    ['Column','Required?','Notes'],
+    ['ASIN','No','Amazon Standard ID — leave blank for new listings'],
+    ['Part Number','Yes','Manufacturer part number or SKU'],
+    ['Brand','Yes','Brand or manufacturer name'],
+    ['Product Type','Yes','e.g. Hand Tool, Power Tool, Safety Equipment'],
+    ['Key Specs','Yes','Main technical specs, comma separated'],
+    ['Additional Info 1','Yes','Primary feature, material, or construction detail'],
+    ['Additional Info 2','No','Certifications, standards, compatibility'],
+    ['Additional Info 3','No','Applications, use cases, included items'],
+    ['','',''],
+    ['OUTPUT FIELDS','',''],
+    ['Title','Amazon-compliant title up to category char limit',''],
+    ['Bullet Points 1-5','SEO-optimized feature bullets',''],
+    ['Description','Full Amazon description up to 2000 chars',''],
+    ['Backend Keywords','249-byte space-separated keyword string',''],
+    ['Subject Matter 1-5','Additional backend keyword phrases',''],
+    ['','',''],
+    ['NOTES','',''],
+    ['More data in Additional Info fields = better output','',''],
+    ['ASIN column used for identification only — not generated','','']
+  ];
+  var ws2=XLSX.utils.aoa_to_sheet(inst);
+  ws2['!cols']=[{wch:24},{wch:40},{wch:10}];
+  XLSX.utils.book_append_sheet(wb,ws2,'Instructions');
+  XLSX.writeFile(wb,'AmazonIQ-template.xlsx');
+}
+</script>
+</body>
+</html>
