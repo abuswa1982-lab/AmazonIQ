@@ -58,11 +58,15 @@ h1{font-size:22px;font-weight:normal;color:var(--navy);margin-bottom:4px;}
 .field select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%239e9c93' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px;background-color:var(--s2);}
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
 .three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
-.field-hint{font-size:11px;color:var(--faint);margin-top:4px;font-family:monospace;}
+.field-hint{font-size:10px;color:var(--faint);}
+.profile-tag{display:inline-block;font-size:10px;font-family:monospace;padding:2px 8px;border-radius:20px;letter-spacing:0.04em;}
+.profile-tag.tools{background:var(--navy);color:var(--gold2);}
+.profile-tag.general{background:var(--s3);color:var(--muted);}
 .msg{display:none;font-size:13px;padding:10px 14px;border-radius:var(--r);margin-bottom:12px;font-family:monospace;line-height:1.5;}
 .msg.error{display:block;background:var(--err-bg);color:var(--err);border:1px solid var(--err-b);}
 .msg.info{display:block;background:var(--info-bg);color:var(--info);border:1px solid var(--info-b);}
 .msg.success{display:block;background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-b);}
+.msg.warn{display:block;background:var(--amz-bg);color:#a05a00;border:1px solid var(--amz-b);}
 .btn{width:100%;padding:12px;border:none;border-radius:var(--r);font-size:15px;font-family:Georgia,serif;cursor:pointer;transition:all 0.15s;display:flex;align-items:center;justify-content:center;gap:8px;}
 .btn-amz{background:var(--amz);color:#fff;}
 .btn-amz:hover{background:var(--amz2);}
@@ -91,6 +95,7 @@ h1{font-size:22px;font-weight:normal;color:var(--navy);margin-bottom:4px;}
 .pc-pn{font-family:monospace;font-size:13px;font-weight:bold;}
 .pc-asin{font-family:monospace;font-size:11px;color:rgba(255,255,255,0.6);}
 .pc-body{padding:1.25rem;}
+.gate-note{font-size:11px;font-family:monospace;color:#a05a00;background:var(--amz-bg);border:1px solid var(--amz-b);border-radius:var(--r);padding:7px 11px;margin-bottom:1rem;line-height:1.5;}
 .field-block{margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid var(--border);}
 .field-block:last-child{margin-bottom:0;padding-bottom:0;border-bottom:none;}
 .fb-label{font-size:11px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:var(--faint);font-family:monospace;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;}
@@ -126,7 +131,7 @@ h1{font-size:22px;font-weight:normal;color:var(--navy);margin-bottom:4px;}
 
 <main>
   <h1>AmazonIQ</h1>
-  <p class="sub">Upload SKU data &rarr; Generate complete Amazon listings &rarr; Export</p>
+  <p class="sub">Upload SKU data &rarr; Generate complete Amazon listings &rarr; Export &nbsp;<span style="color:var(--faint)">v2 &middot; gated tool profiles</span></p>
 
   <!-- File Upload -->
   <div class="card">
@@ -155,9 +160,19 @@ h1{font-size:22px;font-weight:normal;color:var(--navy);margin-bottom:4px;}
   <!-- Settings -->
   <div class="card">
     <div class="card-label">Settings</div>
+
+    <div class="field">
+      <label>Listing template <span class="field-hint">(Tools profile uses the gated Wright-style structure &mdash; every component drops out when its data field is missing)</span></label>
+      <select id="template-profile" onchange="onProfileChange()">
+        <option value="general">General (Standard)</option>
+        <option value="tools">Industrial Tools (Wright-style, gated)</option>
+      </select>
+    </div>
+    <div class="msg" id="cat-warn"></div>
+
     <div class="two-col">
       <div class="field">
-        <label>Brand override <span style="color:var(--faint);font-size:10px;">(optional — overrides file data)</span></label>
+        <label>Brand override <span class="field-hint">(optional &mdash; overrides file data)</span></label>
         <input type="text" id="brand" placeholder="e.g. Wright Tool">
       </div>
       <div class="field">
@@ -170,8 +185,8 @@ h1{font-size:22px;font-weight:normal;color:var(--navy);margin-bottom:4px;}
     </div>
     <div class="two-col">
       <div class="field">
-        <label>Product category <span style="color:var(--faint);font-size:10px;">(affects title limit)</span></label>
-        <select id="category">
+        <label>Product category <span class="field-hint">(affects title limit)</span></label>
+        <select id="category" onchange="onProfileChange()">
           <option value="general">General (200 chars)</option>
           <option value="apparel">Apparel / Jewelry (150 chars)</option>
           <option value="electronics">Electronics (150 chars)</option>
@@ -214,10 +229,39 @@ var allResults = [];
 var stopFlag = false;
 
 var CAT_LIMITS = { general:195, apparel:145, electronics:145, pet:80 };
+var CAT_NAME = { general:'General (200)', apparel:'Apparel (150)', electronics:'Electronics (150)', pet:'Pet Supplies (80)' };
+
+// Field aliases for flexible column detection
+var F = {
+  type:['Product Type','product type','Type','type'],
+  material:['Material','material','Materials'],
+  finish:['Finish/Grip','Finish / Grip','Finish','finish','Grip','grip','Finish Grip'],
+  size:['Size Range','Size or Size Range','Size','size','Sizes'],
+  point:['Point Style/Drive','Point Style / Drive','Point Style','point style','Drive Size','Drive','Point','point'],
+  pieces:['Piece Count','piece count','Pieces','Quantity','Set Size'],
+  tech:['Key Technology','key technology','Technology','technology'],
+  standards:['Standards/Certifications','Standards / Certifications','Standards','standards','Certifications','Certification','Compliance'],
+  origin:['Country of Origin','country of origin','Origin','origin','Made In','made in'],
+  heritage:['Heritage Note','Heritage','heritage','Brand Story','Company Heritage','Established','Since'],
+  specs:['Key Specs','key specs','Specs','specs','Specifications'],
+  ai1:['Additional Info 1','additional info 1','Additional Info'],
+  ai2:['Additional Info 2','additional info 2'],
+  ai3:['Additional Info 3','additional info 3']
+};
 
 function saveKey(){var v=document.getElementById('api-key').value.trim();if(v){localStorage.setItem('aiq_key',v);alert('API key saved.');}}
 function getKey(){return localStorage.getItem('aiq_key')||document.getElementById('api-key').value.trim();}
-window.addEventListener('load',function(){var k=localStorage.getItem('aiq_key');if(k)document.getElementById('api-key').value=k;loadSavedResults();});
+window.addEventListener('load',function(){var k=localStorage.getItem('aiq_key');if(k)document.getElementById('api-key').value=k;loadSavedResults();onProfileChange();});
+
+function onProfileChange(){
+  var p=document.getElementById('template-profile').value;
+  var c=document.getElementById('category').value;
+  var el=document.getElementById('cat-warn');
+  if(p==='tools'&&c!=='general'){
+    el.className='msg warn';
+    el.textContent='Heads up: the Industrial Tools structure packs up to 9 title components and is built for the 200-char General category. With a '+(CAT_NAME[c]||c)+' limit it will truncate hard. Recommend General category for tool SKUs.';
+  } else { el.className='msg'; el.textContent=''; }
+}
 
 function clearAll(){
   if(!confirm('Clear all data and results?'))return;
@@ -279,6 +323,7 @@ function loadFile(f){
 function setMsg(msg,type){var el=document.getElementById('main-msg');el.className='msg'+(type?' '+type:'');el.textContent=msg;}
 function setProg(pct,lbl){document.getElementById('pfill').style.width=pct+'%';document.getElementById('plbl').textContent=lbl;document.getElementById('prog').classList.toggle('on',pct>0&&pct<100);}
 
+function pick(row,names){for(var i=0;i<names.length;i++){var k=names[i];if(row[k]!==undefined&&String(row[k]).trim()!=='')return String(row[k]).trim();}return '';}
 function getPN(row){return row['Part Number']||row['part number']||row['PartNumber']||row['part_number']||row['SKU']||row['sku']||row['Model']||'';}
 function getBrand(row,ov){return ov||row['Brand']||row['brand']||row['Manufacturer']||row['manufacturer']||row['MFR']||'';}
 function getASIN(row){return row['ASIN']||row['asin']||'';}
@@ -313,6 +358,39 @@ async function apiCall(prompt,maxTok){
   return d.content.map(function(i){return i.text||'';}).join('').trim();
 }
 
+function audLabel(a){return a==='industrial'?'industrial professionals and B2B buyers':a==='professional'?'professional tradespeople':'general consumers';}
+
+function stat(v){return v?('PRESENT: '+v):'ABSENT';}
+
+// Build the GENERAL profile prompt (data-only, no padding/invention)
+function buildGeneralPrompt(row,b,pn,titleMax,audienceLabel){
+  return 'You are an Amazon listing specialist for '+audienceLabel+'.\n\nGenerate a complete Amazon listing using ONLY the product data provided below. Do not invent, assume, or add any information not present in the data.\n\nPRODUCT DATA:\n'+JSON.stringify(row,null,2)+'\n\nSTRICT RULES FOR TITLE, BULLETS, AND DESCRIPTION:\n- Use ONLY information present in the product data above\n- Do not add features, specs, or claims not in the data\n- Do not invent use cases or compatibility not stated in the data\n\nREQUIREMENTS:\n\n1. TITLE (target 185-'+titleMax+' characters, HARD CAP '+titleMax+')\n- MUST start with: '+b+' '+pn+'\n- Then: product type, key specs, defining features — from data only\n- CRITICAL: First 80 characters must contain the highest-value keywords\n- No special chars: ! $ ? _ { } ^ \u00ac \u00a6\n- No word repeated more than twice\n- Capitalize first letter of each major word\n- Use numerals not words for numbers (e.g. 5 not five)\n- No promotional language (Best Seller, #1, Free Shipping, etc)\n- Maximize the available character budget using ONLY data-supported terms and natural keyword variants. Do NOT pad with filler or repeat words to reach a length.\n\n2. BULLET POINTS (exactly 5, target 150-195 chars each, HARD CAP 195)\n- Each bullet: ALL CAPS attribute name + em dash + value/benefit\n- Example: MATERIAL — Forged chrome vanadium steel for maximum torque resistance\n- Use only attributes and specs present in the product data\n- No repetition between bullets — each covers a different attribute\n- No promotional language\n- Maximize each bullet within the budget using data-supported detail; never pad or invent to reach length\n\n3. DESCRIPTION (target 1700-1900 characters, HARD CAP 1900)\n- Use only information from the product data\n- Expand on the bullet points with more detail — do not repeat word for word\n- Professional tone for '+audienceLabel+'\n- No HTML tags\n- Maximize within budget without inventing\n\n4. BACKEND KEYWORDS (max 249 characters, space-separated) — BE CREATIVE HERE\n- Do NOT repeat any word already used in the title\n- Include: synonyms, alternate part numbers, industry terms, trade names\n- Think broadly: alternate descriptions, related tools, compatible equipment, industry certifications\n- No commas — spaces only\n- This is where you think like a buyer who would search different terms\n\n5. SUBJECT MATTER (5 phrases, each max 50 chars) — BE CREATIVE HERE\n- Phrase-based keyword groups for Amazon backend\n- Think about buyer intent, job application, industry context\n- Different from backend keywords — more descriptive phrases\n\nRespond ONLY with valid JSON, no preamble, no markdown:\n{"title":"...","bullets":["...","...","...","...","..."],"description":"...","backend_keywords":"...","subject_matter":["...","...","...","...","..."]}';
+}
+
+// Build the INDUSTRIAL TOOLS profile prompt (Wright-style, gated)
+function buildToolsPrompt(row,b,pn,titleMax,audienceLabel){
+  var fType=pick(row,F.type), fMat=pick(row,F.material), fFin=pick(row,F.finish),
+      fSize=pick(row,F.size), fPoint=pick(row,F.point), fPcs=pick(row,F.pieces),
+      fTech=pick(row,F.tech), fStd=pick(row,F.standards), fOrig=pick(row,F.origin),
+      fHer=pick(row,F.heritage);
+
+  var detected=
+    '- Brand: '+stat(b)+'\n'+
+    '- Part Number: '+stat(pn)+'\n'+
+    '- Product Type: '+stat(fType)+'\n'+
+    '- Material: '+stat(fMat)+'\n'+
+    '- Finish / Grip: '+stat(fFin)+'\n'+
+    '- Size / Size Range: '+stat(fSize)+'\n'+
+    '- Point Style / Drive Size: '+stat(fPoint)+'\n'+
+    '- Piece Count: '+stat(fPcs)+'\n'+
+    '- Key Technology: '+stat(fTech)+'\n'+
+    '- Standards / Certifications: '+stat(fStd)+'\n'+
+    '- Country of Origin: '+stat(fOrig)+'\n'+
+    '- Heritage / Brand Story: '+stat(fHer);
+
+  return 'You are an Amazon listing specialist for '+audienceLabel+', generating a listing for an industrial / professional tool using the Wright-style structured template.\n\nPRODUCT DATA (use ONLY this — never invent, assume, or add anything not present):\n'+JSON.stringify(row,null,2)+'\n\nDETECTED COMPONENT FIELDS — a structured component may ONLY appear in the output if its field is marked PRESENT below:\n'+detected+'\n\n=== ABSOLUTE GATING RULES (these override everything else) ===\n- NEVER state or imply country of origin (including "Made in USA", "USA Made", "American Made") unless Country of Origin is PRESENT and indicates the USA. A false or unsupported origin claim is illegal and strictly prohibited.\n- NEVER name a proprietary technology unless Key Technology is PRESENT.\n- NEVER claim standards or certification compliance unless Standards / Certifications is PRESENT.\n- NEVER state a company heritage, founding year, or brand story unless Heritage is PRESENT.\n- If a component\'s field is ABSENT, omit that component entirely. Do not guess, do not use placeholder text, do not pad.\n\n=== 1. TITLE (HARD CAP '+titleMax+' chars) ===\nAssemble in THIS ORDER, skipping any component whose field is ABSENT:\nBrand + Part Number + Product Type + Key Configuration + Finish/Grip + Size/Size Range + Material + Key Technology + Made in USA\n- Brand + Part Number always lead.\n- First ~80 characters must carry the highest-value search terms (product type + configuration).\n- Title Case major words. Numerals not words (e.g. 5 not five). No special chars ! $ ? _ { } ^ \u00ac \u00a6. No promo language. No word used more than twice.\n- Maximize the available character budget using ONLY data-supported terms and natural keyword variants. Do NOT pad with filler or repeat to reach a length.\n- Reference example of the target style (DO NOT copy its content — only its shape): "Wright Tool 715 Combination Wrench Set 12 Point Satin Finish 15 Piece 5/16 To 1-1/4 Inch Forged Steel Anti-Slip USA Made Wright Grip 2.0"\n\n=== 2. BULLET POINTS (up to 5; HARD CAP 195 chars each) ===\nFollow the role assigned to each slot. If a slot\'s required field is ABSENT, REPLACE that slot with another data-supported feature bullet rather than inventing — but NEVER produce a bullet about origin, technology, standards, or heritage unless its field is PRESENT. It is better to return fewer than 5 bullets than to invent content.\n\nB1 — PRIMARY FEATURE + BENEFIT (sentence style): [Primary Feature] + [What It Does] + [User Benefit].\n  e.g. "Patented Wright Drive 2.0 Increases Tool-To-Fastener Contact Area Which Helps Reduce Rounding And Improves Torque Transfer"\n\nB2 — PRODUCT CONFIGURATION (compact spec style, comma-separated WITH a space after each comma): [Piece Count] [Product Type], [Point Style / Drive Size], [Finish or Grip], [Size or Size Range]\n  e.g. "15 Piece Set Combination Wrenches, 12-Point, Satin Finish, Sizes 5/16 To 1-1/4 Inch"\n\nB3 — MATERIAL & MANUFACTURING (sentence style): [Material] + [Manufacturing Method] + [Heat Treatment / Strength] + [Durability Benefit]. Requires Material PRESENT.\n  e.g. "Forged Steel Construction Precision Machined And Heat-Treated For Long Service Life And Professional Performance"\n\nB4 — IDENTIFICATION & STANDARDS (sentence style): [Easy Identification Feature] + [Standards Compliance] + [Accuracy / Convenience Benefit]. The standards clause may appear ONLY if Standards / Certifications is PRESENT.\n  e.g. "Easy-To-Read Size Identification Meets Applicable Industry Standards For Fast Tool Selection And Reliable Performance"\n\nB5 — ORIGIN & HERITAGE (sentence style): [Made In USA Statement] + [Company Heritage] + [Professional Use Positioning]. Produce this bullet ONLY if Country of Origin (USA) or Heritage is PRESENT.\n  e.g. "Made In USA Using Premium Materials And Backed By Wright Tool Manufacturing Expertise Since 1927"\n\n- Title Case. No promo language. Each bullet a distinct attribute (no repetition). Target 150-195 chars where data supports it, but never pad or invent to reach length.\n\n=== 3. DESCRIPTION (HARD CAP 1900 chars) ===\nProfessional tone for '+audienceLabel+'. Expand on the bullets using ONLY data — do not repeat them word for word. No HTML. Same gating rules apply (no unsupported origin/tech/standards/heritage). Maximize within budget without inventing.\n\n=== 4. BACKEND KEYWORDS (max 249 chars, space-separated, no commas) — BE CREATIVE ===\nSynonyms, alternate part numbers, industry/trade terms, related tools, compatible equipment. Do NOT repeat any word already in the title. (Creative search-term expansion is fine here — these are search terms, not product claims, so origin/standards gating does not restrict keyword variety.)\n\n=== 5. SUBJECT MATTER (5 phrases, each max 50 chars) ===\nBuyer-intent phrase groups, distinct from backend keywords.\n\nRespond ONLY with valid JSON, no preamble, no markdown:\n{"title":"...","bullets":["..."],"description":"...","backend_keywords":"...","subject_matter":["...","...","...","...","..."]}';
+}
+
 async function generate(){
   if(!fileData||!fileData.length){setMsg('Please upload a file first.','error');return;}
   var key=getKey();
@@ -322,8 +400,10 @@ async function generate(){
   var sellerType=document.getElementById('seller-type').value;
   var category=document.getElementById('category').value;
   var audience=document.getElementById('audience').value;
+  var profile=document.getElementById('template-profile').value;
   var titleMax=CAT_LIMITS[category]||200;
   var bulletMax=195;
+  var audienceLabel=audLabel(audience);
 
   var btn=document.getElementById('gen-btn');
   btn.disabled=true;
@@ -348,12 +428,10 @@ async function generate(){
       var pn=getPN(row);
       var b=getBrand(row,brand);
       var asin=getASIN(row);
-      var ai1=row['Additional Info 1']||row['additional info 1']||row['Additional Info']||'';
-      var ai2=row['Additional Info 2']||row['additional info 2']||'';
-      var ai3=row['Additional Info 3']||row['additional info 3']||'';
-      var audienceLabel=audience==='industrial'?'industrial professionals and B2B buyers':audience==='professional'?'professional tradespeople':' general consumers';
 
-      var prompt='You are an Amazon listing specialist for '+audienceLabel+'.\n\nGenerate a complete Amazon listing using ONLY the product data provided below. Do not invent, assume, or add any information not present in the data.\n\nPRODUCT DATA:\n'+JSON.stringify(row,null,2)+'\n\nSTRICT RULES FOR TITLE, BULLETS, AND DESCRIPTION:\n- Use ONLY information present in the product data above\n- Do not add features, specs, or claims not in the data\n- Do not invent use cases or compatibility not stated in the data\n\nREQUIREMENTS:\n\n1. TITLE (target 185-'+titleMax+' characters, HARD CAP '+titleMax+')\n- MUST start with: '+b+' '+pn+'\n- Then: product type, key specs, defining features — from data only\n- CRITICAL: First 80 characters must contain the highest-value keywords\n- No special chars: ! $ ? _ { } ^ ¬ ¦\n- No word repeated more than twice\n- Capitalize first letter of each major word\n- Use numerals not words for numbers (e.g. 5 not five)\n- No promotional language (Best Seller, #1, Free Shipping, etc)\n- Must be between 185 and '+titleMax+' characters\n\n2. BULLET POINTS (exactly 5, target 175-195 chars each, HARD CAP 195)\n- Each bullet: ALL CAPS attribute name + em dash + value/benefit\n- Example: MATERIAL — Forged chrome vanadium steel for maximum torque resistance\n- Use only attributes and specs present in the product data\n- No repetition between bullets — each covers a different attribute\n- No promotional language\n- Each bullet must be between 100 and 195 characters\n\n3. DESCRIPTION (target 1850-1900 characters, HARD CAP 1900)\n- Use only information from the product data\n- Expand on the bullet points with more detail — do not repeat word for word\n- Professional tone for '+audienceLabel+'\n- No HTML tags\n- Must be between 1500 and 1900 characters\n\n4. BACKEND KEYWORDS (max 249 characters, space-separated) — BE CREATIVE HERE\n- Do NOT repeat any word already used in the title\n- Include: synonyms, alternate part numbers, industry terms, trade names\n- Think broadly: alternate descriptions, related tools, compatible equipment, industry certifications\n- No commas — spaces only\n- This is where you think like a buyer who would search different terms\n\n5. SUBJECT MATTER (5 phrases, each max 50 chars) — BE CREATIVE HERE\n- Phrase-based keyword groups for Amazon backend\n- Think about buyer intent, job application, industry context\n- Different from backend keywords — more descriptive phrases\n\nRespond ONLY with valid JSON, no preamble, no markdown:\n{"title":"...","bullets":["...","...","...","...","..."],"description":"...","backend_keywords":"...","subject_matter":["...","...","...","...","..."]}';
+      var prompt=(profile==='tools')
+        ? buildToolsPrompt(row,b,pn,titleMax,audienceLabel)
+        : buildGeneralPrompt(row,b,pn,titleMax,audienceLabel);
 
       var raw=await apiCall(prompt,2500);
       var parsed;
@@ -367,7 +445,7 @@ async function generate(){
       if(parsed.description)parsed.description=enforceLimit(parsed.description,1900);
       parsed.backend_keywords=enforceLimit(parsed.backend_keywords,249);
 
-      var result={asin:asin,partNumber:pn,brand:b,row:row,data:parsed,titleMax:titleMax,bulletMax:bulletMax};
+      var result={asin:asin,partNumber:pn,brand:b,row:row,data:parsed,titleMax:titleMax,bulletMax:bulletMax,profile:profile};
       allResults.push(result);
       saveProgress();
       renderCard(result,allResults.length-1);
@@ -375,7 +453,7 @@ async function generate(){
 
     setProg(100,'');setTimeout(function(){setProg(0,'');},400);
     document.getElementById('results-section').classList.add('on');
-    document.getElementById('res-meta').textContent=allResults.length+' listing(s) generated';
+    document.getElementById('res-meta').textContent=allResults.length+' listing(s) generated · '+(profile==='tools'?'Tools profile':'General profile');
     if(!stopFlag)setMsg(allResults.length+' listing(s) complete. Ready to export.','success');
 
   }catch(e){setMsg('Error: '+e.message,'error');setProg(0,'');}
@@ -389,13 +467,15 @@ function renderCard(result,idx){
   var d=result.data;
   var tLen=d.title?d.title.length:0;
   var tMax=result.titleMax;
-  var tCls=tLen>tMax?'chars-over':tLen>=tMax*0.85?'chars-ok':'chars-warn';
+  var tCls=tLen>tMax?'chars-over':tLen>=tMax*0.7?'chars-ok':'chars-warn';
   var bMax=result.bulletMax;
+  var isTools=result.profile==='tools';
 
   var bulletsHTML='<ul class="bullets-list">';
   if(d.bullets){
     for(var i=0;i<d.bullets.length;i++){
       var bl=d.bullets[i]||'';
+      if(isTools && bl==='') continue; // gated bullets may be dropped
       var bLen=bl.length;
       var bCls=bLen>bMax?'chars-over':bLen>=150?'chars-ok':'chars-warn';
       bulletsHTML+='<li><span class="bullet-num">B'+(i+1)+'</span><span style="flex:1">'+esc(bl)+'</span><span class="bullet-chars '+bCls+'">'+bLen+'/'+bMax+'</span><button class="cpbtn" data-src="bullet" data-idx="'+idx+'" data-bi="'+i+'" onclick="cp(this)">Copy</button></li>';
@@ -410,12 +490,18 @@ function renderCard(result,idx){
 
   var card='<div class="product-card" id="card-'+idx+'">';
   card+='<div class="pc-header">';
-  card+='<div><div class="pc-pn">'+esc(result.partNumber||'—')+'</div>';
+  card+='<div><div class="pc-pn">'+esc(result.partNumber||'—')+' <span class="profile-tag '+(isTools?'tools':'general')+'">'+(isTools?'TOOLS':'GENERAL')+'</span></div>';
   if(result.asin)card+='<div class="pc-asin">ASIN: '+esc(result.asin)+'</div>';
   card+='</div>';
   card+='<button class="cpbtn" style="color:#fff;border-color:rgba(255,255,255,0.3);" data-src="all" data-idx="'+idx+'" onclick="cp(this)">Copy All</button>';
   card+='</div>';
   card+='<div class="pc-body">';
+
+  // Gating note for tools profile
+  if(isTools){
+    var blCount=(d.bullets||[]).filter(function(x){return x&&x.length;}).length;
+    card+='<div class="gate-note">Tools profile · gated build. Components without supporting data were omitted (no invented origin, technology, standards, or heritage claims). '+blCount+' of 5 bullet slots populated.</div>';
+  }
 
   // Title
   card+='<div class="field-block"><div class="fb-label">Title <span class="fb-chars '+tCls+'">'+tLen+'/'+tMax+'</span></div>';
@@ -423,11 +509,11 @@ function renderCard(result,idx){
   card+='<div style="margin-top:6px;text-align:right;"><button class="cpbtn" data-src="title" data-idx="'+idx+'" onclick="cp(this)">Copy Title</button></div></div>';
 
   // Bullets
-  card+='<div class="field-block"><div class="fb-label">Bullet Points (5)</div>'+bulletsHTML+'</div>';
+  card+='<div class="field-block"><div class="fb-label">Bullet Points'+(isTools?' (up to 5, gated)':' (5)')+'</div>'+bulletsHTML+'</div>';
 
   // Description
   var descLen=(d.description||'').length;
-  var descCls=descLen>1900?'chars-over':descLen>=1700?'chars-ok':'chars-warn';
+  var descCls=descLen>1900?'chars-over':descLen>=1500?'chars-ok':'chars-warn';
   card+='<div class="field-block"><div class="fb-label">Description <span class="fb-chars '+descCls+'">'+descLen+'/1900</span></div>';
   card+='<div class="fb-content">'+esc(d.description||'')+'</div>';
   card+='<div style="margin-top:6px;text-align:right;"><button class="cpbtn" data-src="desc" data-idx="'+idx+'" onclick="cp(this)">Copy Description</button></div></div>';
@@ -464,7 +550,7 @@ function cp(btn){
   else if(src==='sm')txt=d.subject_matter?d.subject_matter.join('\n'):'';
   else if(src==='all'){
     txt='ASIN: '+(r.asin||'')+'\nPart Number: '+(r.partNumber||'')+'\n\nTITLE:\n'+(d.title||'')+'\n\nBULLET POINTS:\n';
-    if(d.bullets)d.bullets.forEach(function(b,i){txt+=(i+1)+'. '+b+'\n';});
+    if(d.bullets)d.bullets.forEach(function(b,i){if(b&&b.length)txt+=(i+1)+'. '+b+'\n';});
     txt+='\nDESCRIPTION:\n'+(d.description||'')+'\n\nBACKEND KEYWORDS:\n'+(d.backend_keywords||'')+'\n\nSUBJECT MATTER:\n';
     if(d.subject_matter)d.subject_matter.forEach(function(s,i){txt+=(i+1)+'. '+s+'\n';});
   }
@@ -474,13 +560,13 @@ function cp(btn){
 }
 
 function getExportRows(){
-  var rows=[['ASIN','Part Number','Brand','Title','Title Chars','Bullet 1','B1 Chars','Bullet 2','B2 Chars','Bullet 3','B3 Chars','Bullet 4','B4 Chars','Bullet 5','B5 Chars','Description','Desc Chars','Backend Keywords','BK Chars','Subject Matter 1','Subject Matter 2','Subject Matter 3','Subject Matter 4','Subject Matter 5']];
+  var rows=[['ASIN','Part Number','Brand','Profile','Title','Title Chars','Bullet 1','B1 Chars','Bullet 2','B2 Chars','Bullet 3','B3 Chars','Bullet 4','B4 Chars','Bullet 5','B5 Chars','Description','Desc Chars','Backend Keywords','BK Chars','Subject Matter 1','Subject Matter 2','Subject Matter 3','Subject Matter 4','Subject Matter 5']];
   allResults.forEach(function(r){
     var d=r.data;
     var bl=d.bullets||['','','','',''];
     var sm=d.subject_matter||['','','','',''];
     rows.push([
-      r.asin||'',r.partNumber||'',r.brand||'',
+      r.asin||'',r.partNumber||'',r.brand||'',r.profile==='tools'?'Tools':'General',
       d.title||'',(d.title||'').length,
       bl[0]||'',(bl[0]||'').length,
       bl[1]||'',(bl[1]||'').length,
@@ -499,7 +585,7 @@ function expXLSX(){
   if(!allResults.length)return;
   var wb=XLSX.utils.book_new();
   var ws=XLSX.utils.aoa_to_sheet(getExportRows());
-  ws['!cols']=[{wch:14},{wch:16},{wch:14},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:80},{wch:8},{wch:60},{wch:8},{wch:30},{wch:30},{wch:30},{wch:30},{wch:30}];
+  ws['!cols']=[{wch:14},{wch:16},{wch:14},{wch:9},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:80},{wch:8},{wch:60},{wch:8},{wch:30},{wch:30},{wch:30},{wch:30},{wch:30}];
   XLSX.utils.book_append_sheet(wb,ws,'Amazon Listings');
   XLSX.writeFile(wb,'AmazonIQ-Export.xlsx');
 }
@@ -512,49 +598,65 @@ function expCSV(){
 
 function dl(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(a.href);},1000);}
 
+function tplRows(){
+  // Full Wright-style example (all gated fields present) + a partial example (gated fields blank) + blanks
+  return [
+    ['ASIN','Part Number','Brand','Product Type','Key Specs','Material','Finish/Grip','Size Range','Point Style/Drive','Piece Count','Key Technology','Standards/Certifications','Country of Origin','Heritage Note','Additional Info 1','Additional Info 2'],
+    ['B08XYZABC','715','Wright Tool','Combination Wrench Set','12 Point SAE','Forged Steel','Satin Finish','5/16 To 1-1/4 Inch','12-Point','15 Piece','Wright Grip 2.0','Meets ASME Specifications','USA','Wright Tool, manufacturing since 1927','Anti-slip design','For professional and industrial use'],
+    ['','9CrV-38','Generic Pro','Ratchet','3/8 Inch Drive','Chrome Vanadium Steel','Contour Grip','10 Inch Length','3/8 Inch Drive','1 Piece','','','','','72-tooth gear','Quick-release'],
+    ['','','','','','','','','','','','','','','',''],
+    ['','','','','','','','','','','','','','','','']
+  ];
+}
+
 function dlCSV(){
-  var csv=[
-    '"ASIN","Part Number","Brand","Product Type","Key Specs","Additional Info 1","Additional Info 2","Additional Info 3"',
-    '"B08XYZABC","WR-4420-BLK","Wright Tool","Hand Tool","1/2 Drive, 12-Point, Chrome Vanadium","Heavy-duty forged steel construction","Meets ANSI standards for torque and hardness","For use in automotive and industrial applications"',
-    '"","","","","","","",""','"","","","","","","",""','"","","","","","","",""'
-  ].join('\n');
+  var csv=tplRows().map(function(r){return r.map(function(c){return'"'+String(c).replace(/"/g,'""')+'"';}).join(',');}).join('\n');
   dl(new Blob([csv],{type:'text/csv'}),'AmazonIQ-template.csv');
 }
 
 function dlXLSX(){
   var wb=XLSX.utils.book_new();
-  var data=[
-    ['ASIN','Part Number','Brand','Product Type','Key Specs','Additional Info 1','Additional Info 2','Additional Info 3'],
-    ['B08XYZABC','WR-4420-BLK','Wright Tool','Hand Tool','1/2 Drive, 12-Point, Chrome Vanadium','Heavy-duty forged steel construction','Meets ANSI standards for torque and hardness','For use in automotive and industrial applications'],
-    ['','','','','','','',''],['','','','','','','',''],['','','','','','','','']
-  ];
-  var ws=XLSX.utils.aoa_to_sheet(data);
-  ws['!cols']=[{wch:14},{wch:16},{wch:14},{wch:20},{wch:36},{wch:32},{wch:32},{wch:32}];
+  var ws=XLSX.utils.aoa_to_sheet(tplRows());
+  ws['!cols']=[{wch:14},{wch:14},{wch:14},{wch:22},{wch:20},{wch:18},{wch:16},{wch:20},{wch:18},{wch:12},{wch:18},{wch:26},{wch:16},{wch:34},{wch:24},{wch:30}];
   XLSX.utils.book_append_sheet(wb,ws,'SKU Import');
   var inst=[
     ['Column','Required?','Notes'],
-    ['ASIN','No','Amazon Standard ID — leave blank for new listings'],
-    ['Part Number','Yes','Manufacturer part number or SKU'],
+    ['ASIN','No','Amazon Standard ID — leave blank for new listings. Used for identification only, not generated.'],
+    ['Part Number','Yes','Manufacturer part number, SKU, or model'],
     ['Brand','Yes','Brand or manufacturer name'],
-    ['Product Type','Yes','e.g. Hand Tool, Power Tool, Safety Equipment'],
-    ['Key Specs','Yes','Main technical specs, comma separated'],
-    ['Additional Info 1','Yes','Primary feature, material, or construction detail'],
-    ['Additional Info 2','No','Certifications, standards, compatibility'],
-    ['Additional Info 3','No','Applications, use cases, included items'],
+    ['Product Type','Yes','e.g. Combination Wrench Set, Ratchet, Safety Glasses'],
+    ['Key Specs','Recommended','Main technical specs, comma separated'],
+    ['Material','Optional (gated)','e.g. Forged Steel — feeds title + Bullet 3'],
+    ['Finish/Grip','Optional (gated)','e.g. Satin Finish, Contour Grip — feeds title + Bullet 2'],
+    ['Size Range','Optional (gated)','e.g. 5/16 To 1-1/4 Inch — feeds title + Bullet 2'],
+    ['Point Style/Drive','Optional (gated)','e.g. 12-Point, 3/8 Inch Drive — feeds Bullet 2'],
+    ['Piece Count','Optional (gated)','e.g. 15 Piece — feeds title + Bullet 2'],
+    ['Key Technology','Optional (gated)','e.g. Wright Grip 2.0 — feeds title + Bullet 1. NEVER invented if blank.'],
+    ['Standards/Certifications','Optional (gated)','e.g. Meets ASME Specifications — feeds Bullet 4. NEVER invented if blank.'],
+    ['Country of Origin','Optional (gated)','e.g. USA. "Made in USA" appears ONLY if this says USA. NEVER invented if blank.'],
+    ['Heritage Note','Optional (gated)','e.g. manufacturing since 1927 — feeds Bullet 5. NEVER invented if blank.'],
+    ['Additional Info 1','Optional','Any extra feature, material, or detail'],
+    ['Additional Info 2','Optional','Any extra certifications, compatibility, or use cases'],
+    ['','',''],
+    ['HOW GATING WORKS','',''],
+    ['Industrial Tools profile builds the title + 5 bullets from the gated columns above.','',''],
+    ['Any gated column left blank is OMITTED from the listing — not guessed or padded.','',''],
+    ['Origin, technology, standards, and heritage are NEVER fabricated. A false','',''],
+    ['"Made in USA" claim is an FTC and Amazon policy violation, so it is hard-gated','',''],
+    ['on the Country of Origin column.','',''],
+    ['','',''],
+    ['General profile ignores the granular gating and writes from all data freely','',''],
+    ['(still data-only — nothing invented).','',''],
     ['','',''],
     ['OUTPUT FIELDS','',''],
     ['Title','Amazon-compliant title up to category char limit',''],
-    ['Bullet Points 1-5','SEO-optimized feature bullets',''],
-    ['Description','Full Amazon description up to 2000 chars',''],
+    ['Bullet Points 1-5','Structured feature bullets (Tools: gated, may be fewer than 5)',''],
+    ['Description','Full Amazon description up to ~1900 chars',''],
     ['Backend Keywords','249-byte space-separated keyword string',''],
-    ['Subject Matter 1-5','Additional backend keyword phrases',''],
-    ['','',''],
-    ['NOTES','',''],
-    ['More data in Additional Info fields = better output','',''],
-    ['ASIN column used for identification only — not generated','','']
+    ['Subject Matter 1-5','Additional backend keyword phrases','']
   ];
   var ws2=XLSX.utils.aoa_to_sheet(inst);
-  ws2['!cols']=[{wch:24},{wch:40},{wch:10}];
+  ws2['!cols']=[{wch:30},{wch:18},{wch:64}];
   XLSX.utils.book_append_sheet(wb,ws2,'Instructions');
   XLSX.writeFile(wb,'AmazonIQ-template.xlsx');
 }
