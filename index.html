@@ -216,6 +216,7 @@ h1{font-size:22px;font-weight:normal;color:var(--navy);margin-bottom:4px;}
       <div class="res-meta" id="res-meta"></div>
     </div>
     <div class="exp-row">
+      <button class="btn-sm" style="background:var(--amz);color:#fff;border-color:var(--amz);font-weight:bold;" onclick="exportAll()">&#8595; Export All</button>
       <button class="btn-sm" onclick="expXLSX()">&#8595; Export Excel</button>
       <button class="btn-sm" onclick="expCSV()">&#8595; Export CSV</button>
     </div>
@@ -577,6 +578,36 @@ function expXLSX(){
   ws['!cols']=[{wch:14},{wch:16},{wch:14},{wch:9},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:60},{wch:8},{wch:80},{wch:8},{wch:60},{wch:8},{wch:30},{wch:30},{wch:30},{wch:30},{wch:30}];
   XLSX.utils.book_append_sheet(wb,ws,'Amazon Listings');
   XLSX.writeFile(wb,'AmazonIQ-Export.xlsx');
+}
+
+// One-click: everything in a single sheet — original input columns + every generated field, all products
+function exportAll(){
+  if(!allResults.length)return;
+  var inputCols=[];
+  allResults.forEach(function(r){
+    if(r.row){Object.keys(r.row).forEach(function(k){if(inputCols.indexOf(k)===-1)inputCols.push(k);});}
+  });
+  var outHdr=['Profile','Title','Title Chars','Bullet 1','Bullet 2','Bullet 3','Bullet 4','Bullet 5','Description','Desc Chars','Backend Keywords','BK Chars','Subject Matter 1','Subject Matter 2','Subject Matter 3','Subject Matter 4','Subject Matter 5'];
+  var rows=[inputCols.concat(outHdr)];
+  allResults.forEach(function(r){
+    var d=r.data||{};
+    var bl=d.bullets||[];
+    var sm=d.subject_matter||[];
+    var line=inputCols.map(function(k){return (r.row&&r.row[k]!==undefined)?r.row[k]:'';});
+    line=line.concat([
+      r.profile==='tools'?'Tools':'General',
+      d.title||'',(d.title||'').length,
+      bl[0]||'',bl[1]||'',bl[2]||'',bl[3]||'',bl[4]||'',
+      d.description||'',(d.description||'').length,
+      d.backend_keywords||'',(d.backend_keywords||'').length,
+      sm[0]||'',sm[1]||'',sm[2]||'',sm[3]||'',sm[4]||''
+    ]);
+    rows.push(line);
+  });
+  var wb=XLSX.utils.book_new();
+  var ws=XLSX.utils.aoa_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb,ws,'All Listings');
+  XLSX.writeFile(wb,'AmazonIQ-All.xlsx');
 }
 
 function expCSV(){
